@@ -5,19 +5,19 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-yarn install          # Install dependencies (uses yarn v4)
-yarn start            # Dev server at http://localhost:3000
-yarn build            # Production build (8 GB node heap)
-yarn build-light      # Production build without source maps
-yarn lint             # TypeScript check + ESLint (zero warnings allowed)
-yarn lint-fix         # Auto-fix ESLint issues
-yarn test             # Run tests with vitest
-yarn test-coverage    # Run tests with coverage report
+pnpm install          # Install dependencies
+pnpm start            # Dev server at http://localhost:3000
+pnpm build            # Production build (8 GB node heap)
+pnpm build-light      # Production build without source maps
+pnpm lint             # TypeScript check + ESLint (zero warnings allowed)
+pnpm lint-fix         # Auto-fix ESLint issues
+pnpm test             # Run tests with vitest
+pnpm test-coverage    # Run tests with coverage report
 ```
 
 To run a single test file:
 ```bash
-yarn test path/to/file.test.tsx
+pnpm test path/to/file.test.tsx
 ```
 
 The dev server proxies `/orchestrator` to the `TARGET_URL` in `vite.config.mts` (defaults to `https://devtron-ent-7.devtron.info/`). To point at a different backend, set `VITE_TARGET_URL` in a `.env.secrets` file.

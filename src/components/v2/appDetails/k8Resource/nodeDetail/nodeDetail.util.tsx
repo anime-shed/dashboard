@@ -38,6 +38,7 @@ import { EphemeralContainerOptionsType, ManifestData, NodeDetailTab } from './no
 import { sortOptionsByLabel } from '../../../../common'
 import { ALLOW_UNTIL_TIME_OPTIONS, CUSTOM_LOGS_FILTER, MANIFEST_KEY_FIELDS } from '../../../../../config'
 import { DeleteEphemeralButton } from './DeleteEphemeralButton'
+import { decodeSecretValueFromBase64, encodeSecretValueToBase64 } from './secretEncoding'
 
 export const getNodeDetailTabs = (nodeType: NodeType, isResourceBrowserTab?: boolean) => {
     if (nodeType.toLowerCase() === NodeType.Pod.toLowerCase()) {
@@ -409,6 +410,31 @@ export const getDecodedEncodedSecretManifestData = (
         [MANIFEST_KEY_FIELDS.DATA]: decode(manifestData[MANIFEST_KEY_FIELDS.DATA], isEncoded),
     }
     return returnAsString ? YAMLStringify(encodedData) : manifestData
+}
+
+export const transformSecretManifestDataEncoding = (
+    manifestData: ManifestData,
+    operation: 'encode' | 'decode',
+): ManifestData => {
+    const data = manifestData?.[MANIFEST_KEY_FIELDS.DATA]
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        return manifestData
+    }
+
+    const transformedData = Object.entries(data).reduce<Record<string, unknown>>((acc, [key, value]) => {
+        if (typeof value !== 'string') {
+            acc[key] = value
+            return acc
+        }
+
+        acc[key] = operation === 'encode' ? encodeSecretValueToBase64(value) : decodeSecretValueFromBase64(value)
+        return acc
+    }, {})
+
+    return {
+        ...manifestData,
+        [MANIFEST_KEY_FIELDS.DATA]: transformedData,
+    }
 }
 
 export const getDeploymentType = (deploymentAppType: DeploymentAppTypes): K8sResourcePayloadDeploymentType => {

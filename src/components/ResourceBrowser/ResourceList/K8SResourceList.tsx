@@ -189,8 +189,8 @@ export const K8SResourceList = ({
         updateK8sResourceTab({ url: `${location.pathname}${location.search}` })
     }, [location.pathname, location.search])
 
-    const columns: K8sResourceListTableProps['columns'] = useMemo(
-        () =>
+    const columns: K8sResourceListTableProps['columns'] = useMemo(() => {
+        const baseColumns =
             resourceList?.headers.map(
                 (header) =>
                     ({
@@ -205,9 +205,10 @@ export const K8SResourceList = ({
                         horizontallySticky:
                             header === 'name' || (isEventListing && (header === 'message' || header === 'type')),
                     }) as K8sResourceListTableProps['columns'][0],
-            ) ?? [],
-        [resourceList?.headers],
-    )
+            ) ?? []
+
+        return baseColumns
+    }, [resourceList?.headers, isNodeListing, isEventListing])
 
     const rows: K8sResourceListTableProps['rows'] = useMemo(
         () =>
@@ -230,9 +231,8 @@ export const K8SResourceList = ({
             }
 
             const lowercasedSearchKey = filterData.searchKey?.toLowerCase()
-
-            const isSearchMatch =
-                !filterData.searchKey ||
+            const rowFieldSearchMatch =
+                !!filterData.searchKey &&
                 Object.entries(row.data).some(
                     ([key, value]) =>
                         key !== 'id' &&
@@ -241,6 +241,7 @@ export const K8SResourceList = ({
                         value !== undefined &&
                         String(value).toLowerCase().includes(lowercasedSearchKey),
                 )
+            const isSearchMatch = !filterData.searchKey || rowFieldSearchMatch
 
             if (isEventListing) {
                 return (

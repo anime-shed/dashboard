@@ -15,18 +15,18 @@ This web app is written in [React](https://react.dev/) frontend-library. Uses a 
 
 ## Local Development
 
-This project uses `yarn` as package manager. By default the backend is pointed to [https://preview.devtron.ai](https://preview.devtron.ai). To change it, update the `TARGET_URL` in `./vite.config.mts` to your devtron instance url.
+This project uses `pnpm` as package manager. By default the backend is pointed to [https://preview.devtron.ai](https://preview.devtron.ai). To change it, update the `TARGET_URL` in `./vite.config.mts` to your devtron instance url.
 
 - To install all dependencies and initialize the project just run the command:
 
 ```bash
-yarn install
+pnpm install
 ```
 
 - To start a dev server at [http://localhost:3000](http://localhost:3000), execute:
 
 ```bash
-yarn start
+pnpm start
 ```
 
 Check out `package.json` for more scripts.
@@ -38,7 +38,7 @@ Check out `package.json` for more scripts.
 - To fix auto-fixable issues, execute:
 
 ```bash
-yarn lint-fix
+pnpm lint-fix
 ```
 
 ### Do's

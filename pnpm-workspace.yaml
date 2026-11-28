@@ -1,0 +1,5 @@
+allowBuilds:
+  '@devtron-labs/devtron-fe-common-lib': true
+  '@parcel/watcher': true
+  esbuild: true
+  postinstall-postinstall: true

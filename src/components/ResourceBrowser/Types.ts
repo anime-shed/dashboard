@@ -262,6 +262,14 @@ export enum NODE_SEARCH_KEYS {
     NODE_GROUP = 'nodeGroup',
 }
 
+export interface ClusterSecretSearchResult {
+    name: string
+    clusterId: number
+    clusterName: string
+    namespace: string
+    matchedKeys?: string[]
+}
+
 export interface ColumnSelectorType
     extends Pick<NodeListSearchFilterType, 'visibleColumns' | 'setVisibleColumns' | 'allColumns'> {}
 

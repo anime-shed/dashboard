@@ -2,8 +2,6 @@
 
 # dependencies
 /node_modules
-/.pnp
-.pnp.js
 
 # testing
 /coverage
@@ -24,8 +22,7 @@ src/setupProxy.js
 npm-debug.log
 npm-error.log
 npm.lock
-yarn-debug.log
-yarn-error.log
+pnpm-debug.log
 /public/env-config.js
 env-config.js
 .idea/
@@ -43,15 +40,6 @@ storybook-static
 .yalc
 yalc.lock
 .build-cache
-
-.yarn/*
-!.yarn/cache
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/sdks
-!.yarn/versions
-.pnp.*
 
 .env.secrets
 scripts/

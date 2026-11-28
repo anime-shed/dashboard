@@ -2,25 +2,25 @@ FROM node:24-alpine AS builder
 
 WORKDIR /app
 
-RUN corepack enable yarn && \
-    yarn set version 4.9.2
+RUN corepack enable pnpm && \
+    corepack prepare pnpm@12.21.0 --activate
 
 COPY package.json .
-COPY yarn.lock .
-COPY .yarn/ .yarn/
-COPY .yarnrc.yml ./
+COPY pnpm-lock.yaml .
+COPY pnpm-workspace.yaml ./
+COPY patches ./patches
 
 RUN apk add --no-cache git
-RUN yarn install --immutable --network-timeout 600000
+RUN pnpm install --frozen-lockfile
 
 COPY . .
 
 RUN echo `git rev-parse --short=9 HEAD` > health.html && \
     echo "" >> .env && \
     echo "SENTRY_RELEASE_VERSION=dashboard@$(git rev-parse --short=9 HEAD)" >> .env && \
-    yarn build
+    pnpm build
 
-FROM fholzer/nginx-brotli:v1.30.6
+FROM fholzer/nginx-brotli:v1.30.7
 
 # Install bash
 RUN apk add --no-cache bash shadow
@@ -37,7 +37,8 @@ COPY --from=builder /app/env.sh .
 COPY --from=builder /app/.env .
 COPY --from=builder /app/health.html .
 
-RUN chown -R devtron:devtron /usr/share/nginx/html && \
+RUN sed -i 's/\r$//' env.sh && \
+    chown -R devtron:devtron /usr/share/nginx/html && \
     chmod +x env.sh
 
 USER devtron

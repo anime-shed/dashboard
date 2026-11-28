@@ -27,6 +27,7 @@ import {
     getNamespaceListMin,
     getUrlWithSearchParams,
     Nodes,
+    post,
     ResponseType,
     showError,
     stringComparatorBySortOrder,
@@ -40,7 +41,7 @@ import { importComponentFromFELibrary } from '@Components/common'
 
 import { Routes } from '../../config'
 import { SIDEBAR_KEYS } from './Constants'
-import { ClusterDetailBaseParams, GetResourceDataType, NodeRowDetail } from './Types'
+import { ClusterDetailBaseParams, ClusterSecretSearchResult, GetResourceDataType, NodeRowDetail } from './Types'
 import { parseNodeList, removeDefaultForStorageClass } from './Utils'
 
 const ExplainWithAIButton = importComponentFromFELibrary('ExplainWithAIButton', null, 'function')
@@ -176,4 +177,55 @@ export const getClusterListing = async (
         }
         throw err
     }
+}
+
+export const searchClusterSecrets = async ({
+    clusterId,
+    namespace,
+    search,
+    signal,
+}: {
+    clusterId: string
+    namespace?: string
+    search: string
+    signal?: AbortSignal
+}): Promise<ClusterSecretSearchResult[]> => {
+    try {
+        const { result } = await get<ClusterSecretSearchResult[]>(
+            getUrlWithSearchParams(Routes.CLUSTER_SECRET_SEARCH, {
+                clusterId: Number(clusterId),
+                namespace: namespace && namespace !== 'all' ? namespace : null,
+                search,
+            }),
+            { signal },
+        )
+
+        return result ?? []
+    } catch (err) {
+        if (!getIsRequestAborted(err)) {
+            showError(err)
+        }
+        throw err
+    }
+}
+
+export const revealClusterSecretValue = async ({
+    clusterId,
+    namespace,
+    name,
+    key,
+}: {
+    clusterId: number
+    namespace: string
+    name: string
+    key: string
+}) => {
+    const { result } = await post<{ key: string; value: string }>(Routes.CLUSTER_SECRET_SEARCH_REVEAL, {
+        clusterId,
+        namespace,
+        name,
+        key,
+    })
+
+    return result
 }

@@ -156,6 +156,8 @@ export const Routes = {
     CHART_GROUP_LIST: 'chart-group/list',
     APP_CREATE_CONFIG_MAP: 'config/global/cm',
     APP_CREATE_SECRET: 'config/global/cs',
+    CLUSTER_SECRET_SEARCH: 'k8s/secret/search',
+    CLUSTER_SECRET_SEARCH_REVEAL: 'k8s/secret/search/reveal',
     WORKFLOW: 'app/app-wf',
     APP_WF: 'app-wf',
     ENV_WORKFLOW: 'env',

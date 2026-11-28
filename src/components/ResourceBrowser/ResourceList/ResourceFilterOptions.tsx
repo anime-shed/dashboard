@@ -20,8 +20,11 @@ import { SelectInstance } from 'react-select'
 
 import {
     ALL_NAMESPACE_OPTION,
+    Button,
+    ButtonVariantType,
     Checkbox,
     CHECKBOX_VALUE,
+    ComponentSizeType,
     GVK_FILTER_API_VERSION_QUERY_PARAM_KEY,
     GVK_FILTER_KIND_QUERY_PARAM_KEY,
     GVKOptionValueType,
@@ -39,11 +42,13 @@ import {
 } from '@devtron-labs/devtron-fe-common-lib'
 
 import NamespaceIcon from '@Icons/ic-env.svg?react'
+import SearchIcon from '@Icons/ic-search.svg?react'
 
 import { convertToOptionsList, importComponentFromFELibrary } from '../../common'
 import { NAMESPACE_NOT_APPLICABLE_OPTION, NAMESPACE_NOT_APPLICABLE_TEXT } from '../Constants'
 import { namespaceListByClusterId } from '../ResourceBrowser.service'
 import { ResourceFilterOptionsProps } from '../Types'
+import ClusterSecretSearchModal from './ClusterSecretSearchModal'
 import { K8sResourceListURLParams } from './types'
 
 const FilterButton = importComponentFromFELibrary('FilterButton', null, 'function')
@@ -69,10 +74,12 @@ const ResourceFilterOptions = ({
     const { registerShortcut, unregisterShortcut } = useRegisterShortcut()
     const { clusterId } = useParams<K8sResourceListURLParams>()
     const [showFilterModal, setShowFilterModal] = useState(false)
+    const [showSecretSearchModal, setShowSecretSearchModal] = useState(false)
     const searchInputRef = useRef<HTMLInputElement>(null)
     const namespaceFilterRef = useRef<SelectInstance<SelectPickerOptionType>>(null)
 
     const isEventListing = selectedResource?.gvk?.Kind === Nodes.Event
+    const isSecretListing = selectedResource?.gvk?.Kind === Nodes.Secret
 
     const { gvkOptions, areGVKOptionsLoading, reloadGVKOptions, gvkOptionsError } = gvkFilterConfig || {}
 
@@ -127,6 +134,14 @@ const ResourceFilterOptions = ({
         if (!text) {
             searchInputRef.current?.focus()
         }
+    }
+
+    const handleShowSecretSearchModal = () => {
+        setShowSecretSearchModal(true)
+    }
+
+    const handleCloseSecretSearchModal = () => {
+        setShowSecretSearchModal(false)
     }
 
     const handleNamespaceChange = (selected: OptionType): void => {
@@ -216,6 +231,16 @@ const ResourceFilterOptions = ({
                             containerClassName="w-250"
                         />
                     </div>
+                    {isSecretListing && (
+                        <Button
+                            dataTestId="open-secret-search"
+                            text="Secret search"
+                            startIcon={<SearchIcon className="icon-dim-16" />}
+                            variant={ButtonVariantType.secondary}
+                            size={ComponentSizeType.small}
+                            onClick={handleShowSecretSearchModal}
+                        />
+                    )}
                 </div>
 
                 <div className="flexbox dc__gap-8 dc__zi-3 dc__align-items-center">
@@ -291,6 +316,15 @@ const ResourceFilterOptions = ({
                     )}
                 </div>
             </div>
+
+            {showSecretSearchModal && (
+                <ClusterSecretSearchModal
+                    clusterId={clusterId}
+                    clusterName={selectedCluster?.label}
+                    selectedNamespace={selectedNamespace}
+                    closeModal={handleCloseSecretSearchModal}
+                />
+            )}
         </>
     )
 }

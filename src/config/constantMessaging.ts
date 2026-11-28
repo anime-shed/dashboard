@@ -18,7 +18,7 @@ import { NO_MATCHING_RESULT, ROUTER_URLS } from '@devtron-labs/devtron-fe-common
 
 export const EA_MANIFEST_SECRET_INFO_TEXT = 'The values for all keys in the data field are base64-encoded strings.'
 export const EA_MANIFEST_SECRET_EDIT_MODE_INFO_TEXT =
-    'The values for all keys in the data field have to be base64-encoded strings.'
+    'Secret data values are base64-encoded by default. Enable plain text input to edit decoded values; Devtron encodes them before saving.'
 
 // DELETE COMPONENET STARTS
 export const DC_MATERIAL_VIEW_CONFIRMATION_MESSAGE =

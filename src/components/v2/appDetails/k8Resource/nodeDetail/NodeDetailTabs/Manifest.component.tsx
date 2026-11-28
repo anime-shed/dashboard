@@ -75,8 +75,13 @@ import {
     getResourceRequestPayload,
     updateManifestResourceHelmApps,
 } from '../nodeDetail.api'
-import { NodeDetailTab } from '../nodeDetail.type'
-import { getDecodedEncodedSecretManifestData, getTrimmedManifestData, manifestBorderConfig } from '../nodeDetail.util'
+import { ManifestData, NodeDetailTab } from '../nodeDetail.type'
+import {
+    getDecodedEncodedSecretManifestData,
+    getTrimmedManifestData,
+    manifestBorderConfig,
+    transformSecretManifestDataEncoding,
+} from '../nodeDetail.util'
 
 const renderOutOfSyncWarning = importComponentFromFELibrary('renderOutOfSyncWarning', null, 'function')
 const getManifestGUISchema = importComponentFromFELibrary('getManifestGUISchema', null, 'function')
@@ -135,6 +140,7 @@ const ManifestComponent = ({
     const [isResourceMissing, setIsResourceMissing] = useState(false)
     const [showInfoText, setShowInfoText] = useState(false)
     const [showDecodedData, setShowDecodedData] = useState(false)
+    const [isPlainTextSecretInput, setIsPlainTextSecretInput] = useState(false)
 
     const [secretViewAccess, setSecretViewAccess] = useState(false)
     const [guiSchema, setGUISchema] = useState<ManifestViewRefType['data']['guiSchema']>({})
@@ -262,12 +268,7 @@ const ManifestComponent = ({
             return () => {}
         }
         const abortController = new AbortController()
-        setShowInfoText(
-            _selectedResource &&
-                !_selectedResource.group &&
-                _selectedResource.kind === NodeType.Secret &&
-                (isResourceBrowserView || appDetails.appType === AppType.EXTERNAL_HELM_CHART),
-        )
+        setShowInfoText(_selectedResource && !_selectedResource.group && _selectedResource.kind === NodeType.Secret)
 
         const _isResourceMissing =
             appDetails.appType === AppType.EXTERNAL_HELM_CHART &&
@@ -442,6 +443,7 @@ const ManifestComponent = ({
             )
                 .then((response) => {
                     setManifestCodeEditorMode(ManifestCodeEditorMode.READ)
+                    setIsPlainTextSecretInput(false)
                     const _manifest = JSON.stringify(response?.result?.manifest)
                     ToastManager.showToast({
                         variant: ToastVariantType.success,
@@ -496,7 +498,7 @@ const ManifestComponent = ({
         setManifestCodeEditorMode(null)
 
         let modifiedManifestString: string = ''
-        let modifiedManifestDocument: object = null
+        let modifiedManifestDocument: ManifestData = null
 
         try {
             if (!modifiedManifest) {
@@ -505,6 +507,9 @@ const ManifestComponent = ({
                 modifiedManifestString = ''
             } else {
                 modifiedManifestDocument = YAML.parse(modifiedManifest)
+                if (isPlainTextSecretInput && modifiedManifestDocument?.kind === 'Secret') {
+                    modifiedManifestDocument = transformSecretManifestDataEncoding(modifiedManifestDocument, 'encode')
+                }
                 modifiedManifestString = JSON.stringify(modifiedManifestDocument)
             }
         } catch (err2) {
@@ -554,6 +559,7 @@ const ManifestComponent = ({
         setActiveManifestEditorData('')
         setErrorText('')
         setShowDecodedData(false)
+        setIsPlainTextSecretInput(false)
         toggleManagedFields(true)
     }
 
@@ -584,6 +590,28 @@ const ManifestComponent = ({
             )
         } else {
             setTrimedManifestEditorData(getDecodedEncodedSecretManifestData(jsonManifestData, true, true) as string)
+        }
+    }
+
+    const handleTogglePlainTextSecretInput = () => {
+        try {
+            const jsonManifestData = YAML.parse(trimedManifestEditorData)
+            const nextPlainTextMode = !isPlainTextSecretInput
+            const transformedManifest = transformSecretManifestDataEncoding(
+                jsonManifestData,
+                nextPlainTextMode ? 'decode' : 'encode',
+            )
+            const transformedManifestString = YAMLStringify(transformedManifest)
+
+            setTrimedManifestEditorData(transformedManifestString)
+            setModifiedManifest(transformedManifestString)
+            setIsPlainTextSecretInput(nextPlainTextMode)
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : String(err)
+            ToastManager.showToast({
+                variant: ToastVariantType.error,
+                description: `Unable to switch secret input format: ${errorMessage}`,
+            })
         }
     }
 
@@ -638,6 +666,33 @@ const ManifestComponent = ({
         )
     }
 
+    const renderPlainTextSecretInputCheckbox = () => {
+        let jsonManifestData
+
+        try {
+            jsonManifestData = YAML.parse(trimedManifestEditorData)
+        } catch {
+            return null
+        }
+
+        if (jsonManifestData?.kind !== 'Secret' || !isEditMode || showManifestCompareView) {
+            return null
+        }
+
+        return (
+            <div className="flex left ml-8" data-testid="secret-plain-text-input-container">
+                <Checkbox
+                    rootClassName="cursor mb-0-imp h-18"
+                    id="plainTextSecretInput"
+                    isChecked={isPlainTextSecretInput}
+                    onChange={handleTogglePlainTextSecretInput}
+                    value={CHECKBOX_VALUE.CHECKED}
+                />
+                Edit secret values as plain text
+            </div>
+        )
+    }
+
     const getCodeEditorValue = () => {
         // In case of devtron apps we compare normalized values
         if (isConfigDriftEnabled && appDetails?.appType === AppType.DEVTRON_APP && showManifestCompareView) {
@@ -661,6 +716,7 @@ const ManifestComponent = ({
             return (
                 <CodeEditor.Information text={message} className="flex left">
                     {renderShowDecodedValueCheckbox()}
+                    {renderPlainTextSecretInputCheckbox()}
                 </CodeEditor.Information>
             )
         }
@@ -680,6 +736,25 @@ const ManifestComponent = ({
         return <InfoBlock variant="error" description={errorText} {...manifestBorderConfig} />
     }
 
+    const renderLastChangedByInfo = () => {
+        // Read from unedited manifest so in-editor changes don't alter the recorded attribution.
+        const lastChangedBy = uneditedManifest?.metadata?.annotations?.['devtron.ai/last-changed-by']
+        if (!lastChangedBy) {
+            return null
+        }
+
+        return (
+            <InfoBlock
+                description={
+                    <span className="fs-13 cn-9 dc__word-break" data-testid="manifest-last-changed-by">
+                        Last changed by Devtron user: {lastChangedBy}
+                    </span>
+                }
+                {...manifestBorderConfig}
+            />
+        )
+    }
+
     const handleStickDynamicTabsToTopWrapper = () => {
         if (isResourceBrowserView) {
             noop()
@@ -691,6 +766,19 @@ const ManifestComponent = ({
     const hasUnsavedChanges = isEditMode && previousEditorState.current !== getCodeEditorValue()
 
     usePrompt({ shouldPrompt: hasUnsavedChanges, message: UNSAVED_CHANGES_PROMPT_MESSAGE })
+
+    const getReviewOriginalValue = () => {
+        if (!isPlainTextSecretInput) {
+            return previousEditorState.current
+        }
+
+        try {
+            const originalManifest = YAML.parse(previousEditorState.current)
+            return YAMLStringify(transformSecretManifestDataEncoding(originalManifest, 'decode'))
+        } catch {
+            return previousEditorState.current
+        }
+    }
 
     const getCodeEditorProps = () => {
         if (!previousEditorState.current) {
@@ -709,7 +797,7 @@ const ManifestComponent = ({
         if (manifestCodeEditorMode === ManifestCodeEditorMode.REVIEW) {
             return {
                 diffView: true,
-                originalValue: previousEditorState.current,
+                originalValue: getReviewOriginalValue(),
                 modifiedValue: getCodeEditorValue(),
                 onModifiedValueChange: handleEditorValueChange,
             } as CodeEditorProps<true>
@@ -729,6 +817,7 @@ const ManifestComponent = ({
                 <>
                     {renderEditorInfo()}
                     {renderErrorBar()}
+                    {renderLastChangedByInfo()}
                     <ManifestGUIView
                         manifestGUIFormRef={manifestGUIFormRef}
                         guiSchema={guiSchema}
@@ -757,6 +846,7 @@ const ManifestComponent = ({
                     {...getCodeEditorProps()}
                 >
                     {renderEditorInfo(true)}
+                    {renderLastChangedByInfo()}
 
                     {!loading &&
                         !error &&
