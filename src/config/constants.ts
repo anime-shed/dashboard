@@ -283,7 +283,7 @@ export const Routes = {
     AUTHORISATION_GLOBAL_CONFIG: 'authorisation/global-config',
 
     PLUGIN_GLOBAL_DETAIL_ROUTE: 'plugin/global/detail',
-    PLUGIN_GLOBAL_FILE_UPLOAD_ROUTE: 'plugin/global/file/upload'
+    PLUGIN_GLOBAL_FILE_UPLOAD_ROUTE: 'plugin/global/file/upload',
 }
 
 export enum ViewType {
@@ -323,8 +323,7 @@ export const PATTERNS = {
     START_END_ALPHANUMERIC: /^([A-Za-z0-9]).*[A-Za-z0-9]$|^[A-Za-z0-9]{1}$/,
     ALPHANUMERIC_WITH_SPECIAL_CHAR: /^[A-Za-z0-9._-]+$/, // allow alphanumeric,(.) ,(-),(_)
     // Allowed: Alphanumeric characters, including (_) (.) (-) {x} {X} {SHA} {sha} but cannot begin or end with (.) or (-)
-    CUSTOM_TAG:
-        /^(?![.-])((?:[a-zA-Z0-9_.-]|\{SHA\}|\{sha\})*\{[Xx]\}(?:[a-zA-Z0-9_.-]|\{SHA\}|\{sha\})*)(?<![.-])$/,
+    CUSTOM_TAG: /^(?![.-])((?:[a-zA-Z0-9_.-]|\{SHA\}|\{sha\})*\{[Xx]\}(?:[a-zA-Z0-9_.-]|\{SHA\}|\{sha\})*)(?<![.-])$/,
     ESCAPED_CHARACTERS: /[.*+?^${}()|[\]\\]/g,
     // Matches a value that is entirely a scoped variable reference, e.g. @{{variable-name}}
     SCOPED_VARIABLE: /^@{{[a-zA-Z][a-zA-Z0-9_-]{0,62}[a-zA-Z0-9]}}$/,
@@ -339,49 +338,49 @@ export const Moment12HourFormat = 'ddd, DD MMM YYYY, hh:mm A'
 export const Moment12HourExportFormat = 'DD-MMM-YYYY hh.mm A'
 export const MomentInvalidDate = 'Invalid date'
 
-export const HEADER_TEXT: Record<string, { title: string; description: string; docLink: keyof typeof DOCUMENTATION }> = {
-
-    API_TOKEN: {
-        title: 'API Token',
-        description: 'Tokens you have generated that can be used to access the Devtron API.',
-        docLink: "GLOBAL_CONFIG_API_TOKEN"
-    },
-    CHART_REPOSITORY: {
-        title: 'Chart Repository',
-        description: 'Manage your organization’s chart repositories.',
-        docLink: "GLOBAL_CONFIG_CHART"
-    },
-    HOST_URL: {
-        title: 'Host URL',
-        description: 'Host URL is the domain address at which your devtron dashboard can be reached.',
-        docLink: "GLOBAL_CONFIG_HOST_URL"
-    },
-    GITOPS: {
-        title: 'GitOps',
-        description: 'Devtron uses GitOps configuration to store kubernetes configuration files of applications.',
-        docLink: "GLOBAL_CONFIG_GITOPS"
-    },
-    GIT_ACCOUNTS: {
-        title: 'Git Accounts',
-        description: 'Manage your organization’s git accounts.',
-        docLink: "GLOBAL_CONFIG_GIT"
-    },
-    NOTIFICATIONS: {
-        title: 'Notifications',
-        description: 'Manage notifications for build and deployment pipelines.',
-        docLink: "GLOBAL_CONFIG_NOTIFICATION"
-    },
-    SSO_LOGIN: {
-        title: 'SSO Login Service',
-        description: 'Configure and manage login service for your organization.',
-        docLink: "GLOBAL_CONFIG_SSO"
-    },
-    SCOPED_VARIABLES: {
-        title: 'Scoped Variables',
-        description: 'Scoped variables are used to define environment-specific variables.',
-        docLink: "GLOBAL_CONFIG_SCOPED_VARIABLES"
-    },
-}
+export const HEADER_TEXT: Record<string, { title: string; description: string; docLink: keyof typeof DOCUMENTATION }> =
+    {
+        API_TOKEN: {
+            title: 'API Token',
+            description: 'Tokens you have generated that can be used to access the Devtron API.',
+            docLink: 'GLOBAL_CONFIG_API_TOKEN',
+        },
+        CHART_REPOSITORY: {
+            title: 'Chart Repository',
+            description: 'Manage your organization’s chart repositories.',
+            docLink: 'GLOBAL_CONFIG_CHART',
+        },
+        HOST_URL: {
+            title: 'Host URL',
+            description: 'Host URL is the domain address at which your devtron dashboard can be reached.',
+            docLink: 'GLOBAL_CONFIG_HOST_URL',
+        },
+        GITOPS: {
+            title: 'GitOps',
+            description: 'Devtron uses GitOps configuration to store kubernetes configuration files of applications.',
+            docLink: 'GLOBAL_CONFIG_GITOPS',
+        },
+        GIT_ACCOUNTS: {
+            title: 'Git Accounts',
+            description: 'Manage your organization’s git accounts.',
+            docLink: 'GLOBAL_CONFIG_GIT',
+        },
+        NOTIFICATIONS: {
+            title: 'Notifications',
+            description: 'Manage notifications for build and deployment pipelines.',
+            docLink: 'GLOBAL_CONFIG_NOTIFICATION',
+        },
+        SSO_LOGIN: {
+            title: 'SSO Login Service',
+            description: 'Configure and manage login service for your organization.',
+            docLink: 'GLOBAL_CONFIG_SSO',
+        },
+        SCOPED_VARIABLES: {
+            title: 'Scoped Variables',
+            description: 'Scoped variables are used to define environment-specific variables.',
+            docLink: 'GLOBAL_CONFIG_SCOPED_VARIABLES',
+        },
+    }
 
 export const DEVTRON_NODE_DEPLOY_VIDEO = 'https://www.youtube.com/watch?v=9u-pKiWV-tM&t=1s'
 
@@ -501,6 +500,7 @@ export const RegistryType = {
     ARTIFACT_REGISTRY: 'artifact-registry',
     GCR: 'gcr',
     GITLAB: 'gitlab',
+    GITHUB: 'github',
 }
 
 export const RegistryTypeName = {

@@ -86,13 +86,42 @@ import Error from '../../assets/icons/ic-warning.svg?react'
 import InfoFilled from '../../assets/icons/ic-info-filled.svg?react'
 import { DC_CONTAINER_REGISTRY_CONFIRMATION_MESSAGE, DeleteComponentsName } from '../../config/constantMessaging'
 import ManageRegistry from './ManageRegistry'
-import {
-    CredentialType,
-    CustomCredential,
-    RemoteConnectionTypeRegistry,
-    SSHAuthenticationType,
-} from './dockerType'
+import { CredentialType, CustomCredential, RemoteConnectionTypeRegistry, SSHAuthenticationType } from './dockerType'
 import { VALIDATION_STATUS, ValidateForm } from '../common/ValidateForm/ValidateForm'
+import { normalizeOCIChartRepository, normalizeOCIRegistryURL } from './utils'
+
+const GITHUB_REGISTRY_TYPE = {
+    value: RegistryType.GITHUB,
+    label: 'GitHub Container Registry',
+    desiredFormat: '(desired format: owner/chart-path or full OCI URL)',
+    placeholderText: 'Eg. nginx/charts/nginx-ingress or oci://ghcr.io/nginx/charts/nginx-ingress',
+    gettingStartedLink:
+        'https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry',
+    defaultRegistryURL: 'ghcr.io',
+    registryURL: {
+        label: 'Registry URL',
+        defaultValue: 'ghcr.io',
+        placeholder: 'Eg. ghcr.io',
+    },
+    id: {
+        label: 'GitHub Username',
+        defaultValue: '',
+        placeholder: '',
+    },
+    password: {
+        label: 'Personal Access Token (read:packages; write:packages for push)',
+        defaultValue: '',
+        placeholder: '',
+    },
+    startIcon: <RegistryIcon registryType={CommonRegistryType.GITHUB} />,
+}
+
+type RegistryTypeMapValue = (typeof REGISTRY_TYPE_MAP)[keyof typeof REGISTRY_TYPE_MAP]
+
+const OCI_REGISTRY_TYPE_MAP: Record<string, RegistryTypeMapValue> = {
+    ...REGISTRY_TYPE_MAP,
+    [RegistryType.GITHUB]: GITHUB_REGISTRY_TYPE,
+}
 
 const RegistryHelmPushCheckbox = importComponentFromFELibrary('RegistryHelmPushCheckbox')
 const RemoteConnectionRadio = importComponentFromFELibrary('RemoteConnectionRadio', null, 'function')
@@ -410,7 +439,7 @@ const DockerForm = ({
     const [Isdefault, toggleDefault] = useState(isDefault)
     const [toggleCollapsedAdvancedRegistry, setToggleCollapsedAdvancedRegistry] = useState(false)
     const [certError, setCertInputError] = useState('')
-    const _selectedDockerRegistryType = REGISTRY_TYPE_MAP[state.registryType.value || 'ecr']
+    const _selectedDockerRegistryType = OCI_REGISTRY_TYPE_MAP[state.registryType.value || 'ecr']
     const [selectedDockerRegistryType, setSelectedDockerRegistryType] = useState(_selectedDockerRegistryType)
     const regPass =
         state.registryType.value === RegistryType.GCR || state.registryType.value === RegistryType.ARTIFACT_REGISTRY
@@ -569,7 +598,9 @@ const DockerForm = ({
         VALIDATION_STATUS.DRY_RUN || VALIDATION_STATUS.FAILURE || VALIDATION_STATUS.LOADER || VALIDATION_STATUS.SUCCESS,
     )
     const [repositoryError, setRepositoryError] = useState<string>('')
-    const ChartStoreRedirectionUrl: string = id ? `${ROUTER_URLS.CHART_STORE}?registryId=${id}` : ROUTER_URLS.CHART_STORE
+    const ChartStoreRedirectionUrl: string = id
+        ? `${ROUTER_URLS.CHART_STORE}?registryId=${id}`
+        : ROUTER_URLS.CHART_STORE
 
     const customHandleChange = (e): void => {
         updateWithCustomStateValidation(e.target.name, e.target.value)
@@ -754,6 +785,9 @@ const DockerForm = ({
         const appliedClusterIdsCsv = whiteList?.map((cluster) => cluster?.value)?.join(',')
         const ignoredClusterIdsCsv = blackList?.map((cluster) => cluster?.value)?.join(',')
         const trimmedUsername = customState.username.value.replace(/\s/g, '')
+        const normalizedRegistryURL = normalizeOCIRegistryURL(
+            customState.registryUrl.value || selectedDockerRegistryType.registryURL.defaultValue,
+        )
         const _ociRegistryConfig =
             registryStorageType === RegistryStorageType.OCI_PUBLIC || isHyperionMode
                 ? { CHART: OCIRegistryConfigConstants.PULL }
@@ -779,14 +813,11 @@ const DockerForm = ({
                 (registryStorageType === RegistryStorageType.OCI_PUBLIC ||
                     OCIRegistryStorageConfig?.CHART === OCIRegistryConfigConstants.PULL_PUSH ||
                     OCIRegistryStorageConfig?.CHART === OCIRegistryConfigConstants.PULL)
-                    ? customState.repositoryList.value.map((item) => item.value)
+                    ? customState.repositoryList.value.map((item) =>
+                          normalizeOCIChartRepository(item.value, normalizedRegistryURL),
+                      )
                     : null,
-            registryUrl: customState.registryUrl.value
-                ?.trim()
-                .replace(/^https?:\/\//, '')
-                .replace(/^oci?:\/\//, '')
-                .replace(/^docker?:\/\//, '')
-                .replace(/^http?:\/\//, ''),
+            registryUrl: normalizedRegistryURL,
             ...(selectedDockerRegistryType.value === RegistryType.ECR &&
             registryStorageType !== RegistryStorageType.OCI_PUBLIC
                 ? {
@@ -811,7 +842,8 @@ const DockerForm = ({
             (selectedDockerRegistryType.value === RegistryType.DOCKER_HUB ||
                 selectedDockerRegistryType.value === RegistryType.ACR ||
                 selectedDockerRegistryType.value === RegistryType.QUAY ||
-                selectedDockerRegistryType.value === RegistryType.GITLAB)
+                selectedDockerRegistryType.value === RegistryType.GITLAB ||
+                selectedDockerRegistryType.value === RegistryType.GITHUB)
                 ? {
                       username: trimmedUsername,
                       password: parsePassword(customState.password.value),
@@ -988,6 +1020,7 @@ const DockerForm = ({
                 }
                 break
             case RegistryType.DOCKER_HUB:
+            case RegistryType.GITHUB:
                 if (
                     registryStorageType === RegistryStorageType.OCI_PRIVATE &&
                     (!customState.username.value || !(customState.password.value || id))
@@ -1675,6 +1708,7 @@ const DockerForm = ({
                                     selectedDockerRegistryType.value === RegistryType.ACR ||
                                     selectedDockerRegistryType.value === RegistryType.QUAY ||
                                     selectedDockerRegistryType.value === RegistryType.GITLAB ||
+                                    selectedDockerRegistryType.value === RegistryType.GITHUB ||
                                     selectedDockerRegistryType.value === RegistryType.OTHER) && (
                                     <PasswordField
                                         shouldShowDefaultPlaceholderOnBlur={!!id && !!username}
@@ -1742,6 +1776,7 @@ const DockerForm = ({
                                 selectedDockerRegistryType.value === RegistryType.ACR ||
                                 selectedDockerRegistryType.value === RegistryType.QUAY ||
                                 selectedDockerRegistryType.value === RegistryType.GITLAB ||
+                                selectedDockerRegistryType.value === RegistryType.GITHUB ||
                                 selectedDockerRegistryType.value === RegistryType.OTHER) && (
                                 <PasswordField
                                     shouldShowDefaultPlaceholderOnBlur={!!id}
@@ -1792,7 +1827,7 @@ const DockerForm = ({
 
     // For EA Mode GCR is not available as it is not OCI compliant
     const EA_MODE_REGISTRY_TYPE_MAP = Object.fromEntries(
-        Object.entries(REGISTRY_TYPE_MAP).filter(([key, _]) => key !== 'gcr'),
+        Object.entries(OCI_REGISTRY_TYPE_MAP).filter(([key, _]) => key !== 'gcr'),
     )
     return (
         <form onSubmit={handleOnSubmit} className="docker-form divider" autoComplete="off" noValidate>
@@ -1812,7 +1847,7 @@ const DockerForm = ({
                             options={
                                 isHyperionMode
                                     ? Object.values(EA_MODE_REGISTRY_TYPE_MAP)
-                                    : Object.values(REGISTRY_TYPE_MAP)
+                                    : Object.values(OCI_REGISTRY_TYPE_MAP)
                             }
                             value={selectedDockerRegistryType}
                             onChange={handleRegistryTypeChange}
