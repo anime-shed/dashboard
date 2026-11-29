@@ -70,9 +70,10 @@ import LogsComponent from './NodeDetailTabs/Logs.component'
 import ManifestComponent from './NodeDetailTabs/Manifest.component'
 import TerminalComponent from './NodeDetailTabs/Terminal.component'
 import EphemeralContainerDrawer from './EphemeralContainerDrawer'
-import { getManifestResource, updateManifestResourceHelmApps } from './nodeDetail.api'
+import { getManifestResource } from './nodeDetail.api'
 import { NodeDetailTab, ParamsType } from './nodeDetail.type'
 import { getContainersData, getNodeDetailTabs } from './nodeDetail.util'
+import { RolloutRestartModal, SecretDeploymentRestartModal } from './RolloutRestartModal'
 
 import './nodeDetail.css'
 
@@ -111,6 +112,7 @@ const NodeDetailComponent = ({
         isResourceBrowserView && nodeType === Nodes.Pod.toLowerCase(),
     )
     const [showRestartModal, setShowRestartModal] = useState(false)
+    const [showSecretRestartModal, setShowSecretRestartModal] = useState(false)
     const [selectedContainer, setSelectedContainer] = useState<Map<string, string>>(new Map())
     const [showEphemeralContainerDrawer, setShowEphemeralContainerDrawer] = useState<boolean>(false)
     const [ephemeralContainerType, setEphemeralContainerType] = useState<string>(EDITOR_VIEW.BASIC)
@@ -530,6 +532,9 @@ const NodeDetailComponent = ({
         setShowRestartModal(true)
     }
 
+    const isDeploymentResource = isResourceBrowserView && nodeType?.toLowerCase() === 'deployment'
+    const isSecretResource = isResourceBrowserView && nodeType?.toLowerCase() === 'secret'
+
     return (
         <>
             <div className="w-100 pr-20 pl-20 bg__primary flex border__secondary--bottom dc__content-space h-32">
@@ -577,13 +582,34 @@ const NodeDetailComponent = ({
                             </>
                         )}
                 </div>
-                {isResourceBrowserView &&
-                    !hideDeleteButton && ( // hide delete button if resource is deleted or user is not authorized
-                        <span className="flex left fw-6 cr-5 ml-16 fs-12 cursor" onClick={toggleDeleteDialog}>
+                {isResourceBrowserView && !hideDeleteButton && (
+                    <div className="flex left dc__gap-16 ml-16">
+                        {isDeploymentResource && (
+                            <Button
+                                dataTestId="deployment-rollout-restart-button"
+                                variant={ButtonVariantType.text}
+                                size={ComponentSizeType.small}
+                                startIcon={<Icon name="ic-arrows-clockwise" color={null} />}
+                                onClick={onRestartWorkloadButtonClick}
+                                text="Restart"
+                            />
+                        )}
+                        {isSecretResource && (
+                            <Button
+                                dataTestId="secret-rollout-restart-button"
+                                variant={ButtonVariantType.text}
+                                size={ComponentSizeType.small}
+                                startIcon={<Icon name="ic-arrows-clockwise" color={null} />}
+                                onClick={() => setShowSecretRestartModal(true)}
+                                text="Restart deployments"
+                            />
+                        )}
+                        <span className="flex left fw-6 cr-5 fs-12 cursor" onClick={toggleDeleteDialog}>
                             <DeleteIcon className="icon-dim-16 mr-5 scr-5" />
                             {CLUSTER_NODE_ACTIONS_LABELS.delete}
                         </span>
-                    )}
+                    </div>
+                )}
             </div>
             {renderPodTerminal()}
 
@@ -709,12 +735,27 @@ const NodeDetailComponent = ({
                     handleClearBulkSelection={noop}
                 />
             )}
-            {RBRestartWorkloadModal && showRestartModal && (
-                <RBRestartWorkloadModal
-                    resource={selectedResource}
-                    getManifestResource={getManifestResource}
-                    updateManifestResourceHelmApps={updateManifestResourceHelmApps}
+            {showRestartModal && isDeploymentResource && (
+                <RolloutRestartModal
+                    title={`Restart deployment ${selectedResource.name}`}
+                    description="This deployment will be restarted using a rolling update:"
+                    targets={[
+                        {
+                            name: selectedResource.name,
+                            namespace: selectedResource.namespace,
+                            resource: selectedResource,
+                        },
+                    ]}
                     onClose={onRestartWorkloadModalClose}
+                />
+            )}
+            {showSecretRestartModal && isSecretResource && (
+                <SecretDeploymentRestartModal
+                    clusterId={selectedResource.clusterId}
+                    clusterName={selectedResource.clusterName}
+                    namespace={selectedResource.namespace}
+                    secretName={selectedResource.name}
+                    onClose={() => setShowSecretRestartModal(false)}
                 />
             )}
         </>
