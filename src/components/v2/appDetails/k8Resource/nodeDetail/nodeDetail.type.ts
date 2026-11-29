@@ -156,6 +156,7 @@ export interface GetResourceRequestPayloadParamsType {
     isResourceBrowserView?: boolean
     selectedResource?: SelectedResourceType
     updatedManifest?: string
+    operation?: string
 }
 export interface EphemeralContainerOptionsType extends SelectPickerOptionType {
     isExternal: boolean

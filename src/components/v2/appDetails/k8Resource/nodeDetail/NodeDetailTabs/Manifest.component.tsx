@@ -29,6 +29,7 @@ import {
     ConfigurationType,
     DeploymentAppTypes,
     FormProps,
+    handleUTCTime,
     InfoBlock,
     logExceptionToSentry,
     noop,
@@ -82,6 +83,7 @@ import {
     manifestBorderConfig,
     transformSecretManifestDataEncoding,
 } from '../nodeDetail.util'
+import { formatManifestAction, getManifestAuditDetails } from './manifestAudit'
 
 const renderOutOfSyncWarning = importComponentFromFELibrary('renderOutOfSyncWarning', null, 'function')
 const getManifestGUISchema = importComponentFromFELibrary('getManifestGUISchema', null, 'function')
@@ -738,17 +740,36 @@ const ManifestComponent = ({
 
     const renderLastChangedByInfo = () => {
         // Read from unedited manifest so in-editor changes don't alter the recorded attribution.
-        const lastChangedBy = uneditedManifest?.metadata?.annotations?.['devtron.ai/last-changed-by']
-        if (!lastChangedBy) {
+        const { lastChangedBy, lastAction, lastActionAt, lastActionSource } = getManifestAuditDetails(uneditedManifest)
+        if (!lastChangedBy && !lastAction) {
             return null
         }
+
+        const formattedActionAt = lastActionAt ? handleUTCTime(lastActionAt) : ''
+        const actionDetails = [
+            lastChangedBy ? `by ${lastChangedBy}` : '',
+            formattedActionAt ? `at ${formattedActionAt}` : '',
+            lastActionSource ? `source: ${lastActionSource}` : '',
+        ]
+            .filter(Boolean)
+            .join(', ')
 
         return (
             <InfoBlock
                 description={
-                    <span className="fs-13 cn-9 dc__word-break" data-testid="manifest-last-changed-by">
-                        Last changed by Devtron user: {lastChangedBy}
-                    </span>
+                    <div className="fs-13 cn-9 dc__word-break" data-testid="manifest-audit-info">
+                        {lastChangedBy && (
+                            <div data-testid="manifest-last-changed-by">
+                                Last changed by Devtron user: {lastChangedBy}
+                            </div>
+                        )}
+                        {lastAction && (
+                            <div data-testid="manifest-last-action">
+                                Last action: {formatManifestAction(lastAction)}
+                                {actionDetails ? ` (${actionDetails})` : ''}
+                            </div>
+                        )}
+                    </div>
                 }
                 {...manifestBorderConfig}
             />

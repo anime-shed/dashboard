@@ -19,7 +19,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getK8sResourceList, type SelectedResourceType } from '@devtron-labs/devtron-fe-common-lib'
 
 import { getManifestResource, updateManifestResourceHelmApps } from './nodeDetail.api'
-import { getDeploymentsUsingSecret, podSpecUsesSecret, restartResourceBrowserWorkload } from './rolloutRestart'
+import {
+    getDeploymentsUsingSecret,
+    podSpecUsesSecret,
+    RESOURCE_OPERATION_ROLLOUT_RESTART,
+    restartResourceBrowserWorkload,
+} from './rolloutRestart'
 
 vi.mock('@devtron-labs/devtron-fe-common-lib', () => ({
     getK8sResourceList: vi.fn(),
@@ -102,6 +107,7 @@ describe('restartResourceBrowserWorkload', () => {
 
         expect(getManifestResource).toHaveBeenCalledOnce()
         expect(updateManifestResourceHelmApps).toHaveBeenCalledOnce()
+        expect(vi.mocked(updateManifestResourceHelmApps).mock.calls[0][7]).toBe(RESOURCE_OPERATION_ROLLOUT_RESTART)
         const updatedManifest = JSON.parse(vi.mocked(updateManifestResourceHelmApps).mock.calls[0][3])
 
         expect(updatedManifest.metadata.name).toBe('fa-azure-cost')

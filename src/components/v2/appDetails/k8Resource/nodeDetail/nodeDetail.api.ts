@@ -14,7 +14,17 @@
  * limitations under the License.
  */
 
-import { DeploymentAppTypes, post, put, trash, HandleDownloadProps, createResourceRequestBody, GVKType, ResourceManifestDTO, SelectedResourceType } from '@devtron-labs/devtron-fe-common-lib'
+import {
+    DeploymentAppTypes,
+    post,
+    put,
+    trash,
+    HandleDownloadProps,
+    createResourceRequestBody,
+    GVKType,
+    ResourceManifestDTO,
+    SelectedResourceType,
+} from '@devtron-labs/devtron-fe-common-lib'
 import { CUSTOM_LOGS_FILTER, Routes } from '../../../../../config'
 import { AppDetails, AppType } from '../../appDetails.type'
 import {
@@ -65,7 +75,12 @@ export const getManifestResource = (
         selectedResource,
     })
 
-    if (!isResourceBrowserView && window._env_.FEATURE_CONFIG_DRIFT_ENABLE && getDesiredAndLiveManifest && ad.appType === AppType.DEVTRON_APP) {
+    if (
+        !isResourceBrowserView &&
+        window._env_.FEATURE_CONFIG_DRIFT_ENABLE &&
+        getDesiredAndLiveManifest &&
+        ad.appType === AppType.DEVTRON_APP
+    ) {
         return getDesiredAndLiveManifest(requestData, signal)
     }
 
@@ -155,18 +170,21 @@ export const getResourceRequestPayload = ({
     isResourceBrowserView,
     selectedResource,
     updatedManifest,
+    operation,
 }: GetResourceRequestPayloadParamsType) => {
-    return isResourceBrowserView
+    const requestBody = isResourceBrowserView
         ? createResourceRequestBody({
-            clusterId: selectedResource.clusterId,
-            group: selectedResource.group,
-            version: selectedResource.version,
-            kind: selectedResource.kind as GVKType['Kind'],
-            name: selectedResource.name,
-            namespace: selectedResource.namespace,
-            updatedManifest,
-        })
+              clusterId: selectedResource.clusterId,
+              group: selectedResource.group,
+              version: selectedResource.version,
+              kind: selectedResource.kind as GVKType['Kind'],
+              name: selectedResource.name,
+              namespace: selectedResource.namespace,
+              updatedManifest,
+          })
         : createBody(appDetails, nodeName, nodeType, updatedManifest)
+
+    return operation ? { ...requestBody, operation } : requestBody
 }
 
 export const updateManifestResourceHelmApps = (
@@ -177,6 +195,7 @@ export const updateManifestResourceHelmApps = (
     isResourceBrowserView?: boolean,
     selectedResource?: SelectedResourceType,
     signal?: AbortSignal,
+    operation?: string,
 ) => {
     return put(
         Routes.MANIFEST,
@@ -187,6 +206,7 @@ export const updateManifestResourceHelmApps = (
             isResourceBrowserView,
             selectedResource,
             updatedManifest,
+            operation,
         }),
         { signal },
     )

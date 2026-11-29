@@ -42,6 +42,8 @@ const RESTARTABLE_DEPLOYMENT_GVK = {
     Kind: 'Deployment',
 }
 
+export const RESOURCE_OPERATION_ROLLOUT_RESTART = 'rollout-restart'
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -101,6 +103,8 @@ export const restartResourceBrowserWorkload = async (resource: SelectedResourceT
         getRolloutRestartManifest(manifest),
         true,
         resource,
+        undefined,
+        RESOURCE_OPERATION_ROLLOUT_RESTART,
     )
 }
 
