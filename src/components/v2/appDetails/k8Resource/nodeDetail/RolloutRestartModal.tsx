@@ -22,12 +22,18 @@ import {
     ComponentSizeType,
     GenericModal,
     Icon,
+    InfoBlock,
     showError,
     ToastManager,
     ToastVariantType,
 } from '@devtron-labs/devtron-fe-common-lib'
 
-import { DeploymentSecretUsage, getDeploymentsUsingSecret, restartResourceBrowserWorkload } from './rolloutRestart'
+import {
+    DeploymentInspectionError,
+    DeploymentSecretScanResult,
+    getDeploymentsUsingSecret,
+    restartResourceBrowserWorkload,
+} from './rolloutRestart'
 
 interface RestartTarget {
     name: string
@@ -39,10 +45,40 @@ interface RolloutRestartModalProps {
     title: string
     description: string
     targets: RestartTarget[]
+    inspectionErrors?: DeploymentInspectionError[]
     onClose: () => void
 }
 
-export const RolloutRestartModal = ({ title, description, targets, onClose }: RolloutRestartModalProps) => {
+const renderInspectionErrors = (inspectionErrors: DeploymentInspectionError[]) => {
+    if (!inspectionErrors.length) {
+        return null
+    }
+
+    return (
+        <InfoBlock
+            variant="warning"
+            heading={`Could not inspect ${inspectionErrors.length} deployment${inspectionErrors.length === 1 ? '' : 's'}`}
+            description={
+                <div className="flexbox-col dc__gap-4">
+                    <span>These deployments are not included in the restart list.</span>
+                    {inspectionErrors.map((error) => (
+                        <span key={`${error.namespace}/${error.name}`}>
+                            {error.namespace}/{error.name}: {error.message}
+                        </span>
+                    ))}
+                </div>
+            }
+        />
+    )
+}
+
+export const RolloutRestartModal = ({
+    title,
+    description,
+    targets,
+    inspectionErrors = [],
+    onClose,
+}: RolloutRestartModalProps) => {
     const [isRestarting, setIsRestarting] = useState(false)
 
     const handleRestart = async () => {
@@ -74,6 +110,7 @@ export const RolloutRestartModal = ({ title, description, targets, onClose }: Ro
             <GenericModal.Body>
                 <div className="flexbox-col dc__gap-16 p-20 dc__overflow-auto mxh-400">
                     <p className="m-0 fs-13 lh-1-5 cn-8">{description}</p>
+                    {renderInspectionErrors(inspectionErrors)}
                     <div className="flexbox-col dc__gap-8">
                         {targets.map((target) => (
                             <div
@@ -135,17 +172,34 @@ export const SecretDeploymentRestartModal = ({
     secretName,
     onClose,
 }: SecretDeploymentRestartModalProps) => {
-    const [deployments, setDeployments] = useState<DeploymentSecretUsage[]>([])
+    const [scanResult, setScanResult] = useState<DeploymentSecretScanResult>({
+        deployments: [],
+        inspectionErrors: [],
+    })
     const [isLoading, setIsLoading] = useState(true)
 
     useEffect(() => {
+        let isMounted = true
+
         getDeploymentsUsingSecret({ clusterId, clusterName, namespace, secretName })
-            .then(setDeployments)
+            .then((result) => {
+                if (isMounted) {
+                    setScanResult(result)
+                }
+            })
             .catch((error) => {
                 showError(error)
                 onClose()
             })
-            .finally(() => setIsLoading(false))
+            .finally(() => {
+                if (isMounted) {
+                    setIsLoading(false)
+                }
+            })
+
+        return () => {
+            isMounted = false
+        }
     }, [clusterId, clusterName, namespace, secretName])
 
     if (isLoading) {
@@ -159,13 +213,20 @@ export const SecretDeploymentRestartModal = ({
         )
     }
 
-    if (!deployments.length) {
+    if (!scanResult.deployments.length) {
         return (
             <GenericModal name="secret-rollout-restart-empty" open width={600} onClose={onClose} onEscape={onClose}>
                 <GenericModal.Header title={`Restart deployments using ${secretName}`} />
                 <GenericModal.Body>
-                    <div className="p-20 fs-13 lh-1-5 cn-8">
-                        No deployments in namespace <span className="fw-6">{namespace}</span> reference this secret.
+                    <div className="flexbox-col dc__gap-16 p-20 fs-13 lh-1-5 cn-8">
+                        {renderInspectionErrors(scanResult.inspectionErrors)}
+                        <div>
+                            {scanResult.inspectionErrors.length
+                                ? 'No accessible deployments referencing this secret were found.'
+                                : 'No deployments in namespace '}
+                            {!scanResult.inspectionErrors.length && <span className="fw-6">{namespace}</span>}
+                            {!scanResult.inspectionErrors.length && ' reference this secret.'}
+                        </div>
                     </div>
                 </GenericModal.Body>
                 <GenericModal.Footer>
@@ -187,7 +248,8 @@ export const SecretDeploymentRestartModal = ({
         <RolloutRestartModal
             title={`Restart deployments using ${secretName}`}
             description="The following deployments reference this secret and will be restarted:"
-            targets={deployments}
+            targets={scanResult.deployments}
+            inspectionErrors={scanResult.inspectionErrors}
             onClose={onClose}
         />
     )

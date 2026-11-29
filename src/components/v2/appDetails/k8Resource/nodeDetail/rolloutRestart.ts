@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { getK8sResourceList, SelectedResourceType } from '@devtron-labs/devtron-fe-common-lib'
+import { getK8sResourceList, type SelectedResourceType } from '@devtron-labs/devtron-fe-common-lib'
 
 import { AppDetails } from '../../appDetails.type'
 import { getManifestResource, updateManifestResourceHelmApps } from './nodeDetail.api'
@@ -25,17 +25,33 @@ export interface DeploymentSecretUsage {
     resource: SelectedResourceType
 }
 
+export interface DeploymentInspectionError {
+    name: string
+    namespace: string
+    message: string
+}
+
+export interface DeploymentSecretScanResult {
+    deployments: DeploymentSecretUsage[]
+    inspectionErrors: DeploymentInspectionError[]
+}
+
 const RESTARTABLE_DEPLOYMENT_GVK = {
     Group: 'apps',
     Version: 'v1',
     Kind: 'Deployment',
 }
 
-export const getRolloutRestartPatch = (): string => {
+export const getRolloutRestartPatch = ({
+    name,
+    namespace,
+}: Pick<SelectedResourceType, 'name' | 'namespace'>): string => {
     const restartedAt = new Date().toISOString()
 
     return JSON.stringify({
         metadata: {
+            name,
+            namespace,
             annotations: {
                 'devtron.ai/restartedAt': restartedAt,
             },
@@ -57,24 +73,112 @@ export const restartResourceBrowserWorkload = async (resource: SelectedResourceT
         {} as AppDetails,
         resource.name,
         resource.kind.toLowerCase(),
-        getRolloutRestartPatch(),
+        getRolloutRestartPatch(resource),
         true,
         resource,
     )
 
-const secretReferenceMatches = (podSpec: Record<string, any>, secretName: string): boolean => {
-    const containers = [...(podSpec?.containers ?? []), ...(podSpec?.initContainers ?? [])]
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value)
 
-    const usesSecretInEnv = containers.some((container) =>
-        (container?.env ?? []).some((env) => env?.valueFrom?.secretKeyRef?.name === secretName),
-    )
-    const usesSecretInEnvFrom = containers.some((container) =>
-        (container?.envFrom ?? []).some((envFrom) => envFrom?.secretRef?.name === secretName),
-    )
-    const usesSecretVolume = (podSpec?.volumes ?? []).some((volume) => volume?.secret?.secretName === secretName)
-    const usesImagePullSecret = (podSpec?.imagePullSecrets ?? []).some((secret) => secret?.name === secretName)
+export const podSpecUsesSecret = (value: unknown, secretName: string): boolean => {
+    if (Array.isArray(value)) {
+        return value.some((item) => podSpecUsesSecret(item, secretName))
+    }
 
-    return usesSecretInEnv || usesSecretInEnvFrom || usesSecretVolume || usesImagePullSecret
+    if (!isRecord(value)) {
+        return false
+    }
+
+    return Object.entries(value).some(([key, nestedValue]) => {
+        if (
+            (key === 'secretKeyRef' || key === 'secretRef' || key === 'nodePublishSecretRef') &&
+            isRecord(nestedValue) &&
+            nestedValue.name === secretName
+        ) {
+            return true
+        }
+
+        if (key === 'secret' && isRecord(nestedValue) && nestedValue.name === secretName) {
+            return true
+        }
+
+        if (key === 'secretName' && nestedValue === secretName) {
+            return true
+        }
+
+        if (
+            key === 'imagePullSecrets' &&
+            Array.isArray(nestedValue) &&
+            nestedValue.some((secret) => isRecord(secret) && secret.name === secretName)
+        ) {
+            return true
+        }
+
+        return podSpecUsesSecret(nestedValue, secretName)
+    })
+}
+
+const getErrorMessage = (error: unknown): string => {
+    if (isRecord(error)) {
+        const { errors } = error
+        if (Array.isArray(errors) && isRecord(errors[0]) && typeof errors[0].userMessage === 'string') {
+            return errors[0].userMessage
+        }
+
+        if (typeof error.message === 'string') {
+            return error.message
+        }
+    }
+
+    return 'Unable to inspect this deployment'
+}
+
+const scanDeploymentForSecret = async ({
+    deploymentRow,
+    clusterId,
+    clusterName,
+    namespace,
+    secretName,
+}: {
+    deploymentRow: Record<string, unknown>
+    clusterId: number
+    clusterName: string
+    namespace: string
+    secretName: string
+}): Promise<DeploymentSecretUsage | null> => {
+    const { name, namespace: deploymentRowNamespace } = deploymentRow
+    const deploymentName = name as string
+    const deploymentNamespace = (deploymentRowNamespace as string) || namespace
+    const resource = {
+        clusterId,
+        clusterName,
+        kind: RESTARTABLE_DEPLOYMENT_GVK.Kind,
+        version: RESTARTABLE_DEPLOYMENT_GVK.Version,
+        group: RESTARTABLE_DEPLOYMENT_GVK.Group,
+        namespace: deploymentNamespace,
+        name: deploymentName,
+        containers: [],
+    } as SelectedResourceType
+
+    const manifestResponse = await getManifestResource(
+        {} as AppDetails,
+        deploymentName,
+        RESTARTABLE_DEPLOYMENT_GVK.Kind.toLowerCase(),
+        true,
+        resource,
+    )
+    const manifest = (manifestResponse as any)?.result?.manifestResponse?.manifest
+
+    if (!podSpecUsesSecret(manifest?.spec?.template?.spec, secretName)) {
+        return null
+    }
+
+    return {
+        name: deploymentName,
+        namespace: deploymentNamespace,
+        resource,
+    }
 }
 
 export const getDeploymentsUsingSecret = async ({
@@ -87,58 +191,45 @@ export const getDeploymentsUsingSecret = async ({
     namespace: string
     secretName: string
     clusterName?: string
-}): Promise<DeploymentSecretUsage[]> => {
+}): Promise<DeploymentSecretScanResult> => {
     const deploymentListPayload = {
         clusterId,
         k8sRequest: {
             resourceIdentifier: {
                 groupVersionKind: RESTARTABLE_DEPLOYMENT_GVK,
                 namespace,
-                name: '',
             },
         },
     } as Parameters<typeof getK8sResourceList>[0]
 
     const deploymentListResponse = await getK8sResourceList(deploymentListPayload)
     const deploymentRows = deploymentListResponse?.result?.data ?? []
-
-    const manifests = await Promise.allSettled(
-        deploymentRows.map(async (deploymentRow) => {
-            const deploymentName = deploymentRow.name as string
-            const deploymentNamespace = (deploymentRow.namespace as string) || namespace
-            const resource = {
-                clusterId,
-                clusterName,
-                kind: RESTARTABLE_DEPLOYMENT_GVK.Kind,
-                version: RESTARTABLE_DEPLOYMENT_GVK.Version,
-                group: RESTARTABLE_DEPLOYMENT_GVK.Group,
-                namespace: deploymentNamespace,
-                name: deploymentName,
-                containers: [],
-            } as SelectedResourceType
-
-            const manifestResponse = await getManifestResource(
-                {} as AppDetails,
-                deploymentName,
-                RESTARTABLE_DEPLOYMENT_GVK.Kind.toLowerCase(),
-                true,
-                resource,
-            )
-            const manifest = (manifestResponse as any)?.result?.manifestResponse?.manifest
-
-            if (!secretReferenceMatches(manifest?.spec?.template?.spec, secretName)) {
-                return null
-            }
-
-            return {
-                name: deploymentName,
-                namespace: deploymentNamespace,
-                resource,
-            }
-        }),
+    const scanResults = await Promise.allSettled(
+        deploymentRows.map((deploymentRow) =>
+            scanDeploymentForSecret({ deploymentRow, clusterId, clusterName, namespace, secretName }),
+        ),
     )
 
-    return manifests.flatMap((manifestResult) =>
-        manifestResult.status === 'fulfilled' && manifestResult.value ? [manifestResult.value] : [],
+    return scanResults.reduce<DeploymentSecretScanResult>(
+        (result, scanResult, index) => {
+            if (scanResult.status === 'fulfilled') {
+                if (scanResult.value) {
+                    result.deployments.push(scanResult.value)
+                }
+            } else {
+                const deploymentRow = deploymentRows[index]
+                result.inspectionErrors.push({
+                    name: (deploymentRow?.name as string) || 'unknown',
+                    namespace: (deploymentRow?.namespace as string) || namespace,
+                    message: getErrorMessage(scanResult.reason),
+                })
+            }
+
+            return result
+        },
+        {
+            deployments: [],
+            inspectionErrors: [],
+        },
     )
 }
