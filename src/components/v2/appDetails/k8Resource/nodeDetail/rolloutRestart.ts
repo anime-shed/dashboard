@@ -42,44 +42,67 @@ const RESTARTABLE_DEPLOYMENT_GVK = {
     Kind: 'Deployment',
 }
 
-export const getRolloutRestartPatch = ({
-    name,
-    namespace,
-}: Pick<SelectedResourceType, 'name' | 'namespace'>): string => {
-    const restartedAt = new Date().toISOString()
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value)
 
-    return JSON.stringify({
-        metadata: {
-            name,
-            namespace,
-            annotations: {
-                'devtron.ai/restartedAt': restartedAt,
-            },
-        },
-        spec: {
-            template: {
-                metadata: {
-                    annotations: {
-                        'devtron.ai/activity': restartedAt,
-                    },
-                },
-            },
-        },
-    })
+type KubernetesManifest = Record<string, any>
+
+const asRecord = (value: unknown): KubernetesManifest => (isRecord(value) ? (value as KubernetesManifest) : {})
+
+export const getRolloutRestartManifest = (manifest: unknown): string => {
+    if (!isRecord(manifest)) {
+        throw new Error('Unable to fetch the live deployment manifest')
+    }
+
+    const restartedAt = new Date().toISOString()
+    const restartedManifest = JSON.parse(JSON.stringify(manifest)) as KubernetesManifest
+    const metadata = asRecord(restartedManifest.metadata)
+    const metadataAnnotations = asRecord(metadata.annotations)
+    const spec = asRecord(restartedManifest.spec)
+    const template = asRecord(spec.template)
+    const templateMetadata = asRecord(template.metadata)
+    const templateAnnotations = asRecord(templateMetadata.annotations)
+
+    restartedManifest.metadata = metadata
+    metadata.annotations = metadataAnnotations
+    restartedManifest.spec = spec
+    spec.template = template
+    template.metadata = templateMetadata
+    templateMetadata.annotations = templateAnnotations
+    metadataAnnotations['devtron.ai/restartedAt'] = restartedAt
+    templateAnnotations['devtron.ai/activity'] = restartedAt
+
+    return JSON.stringify(restartedManifest)
 }
 
-export const restartResourceBrowserWorkload = async (resource: SelectedResourceType) =>
-    updateManifestResourceHelmApps(
+export const restartResourceBrowserWorkload = async (resource: SelectedResourceType) => {
+    const manifestResponse = await getManifestResource(
         {} as AppDetails,
         resource.name,
         resource.kind.toLowerCase(),
-        getRolloutRestartPatch(resource),
         true,
         resource,
     )
+    const manifest = (manifestResponse as any)?.result?.manifestResponse?.manifest
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value)
+    if (!isRecord(manifest)) {
+        throw new Error('Unable to fetch the live deployment manifest')
+    }
+
+    const metadata = isRecord(manifest.metadata) ? manifest.metadata : {}
+    if (metadata.name !== resource.name || metadata.namespace !== resource.namespace) {
+        throw new Error('Live deployment manifest did not match the selected deployment')
+    }
+
+    return updateManifestResourceHelmApps(
+        {} as AppDetails,
+        resource.name,
+        resource.kind.toLowerCase(),
+        getRolloutRestartManifest(manifest),
+        true,
+        resource,
+    )
+}
 
 export const podSpecUsesSecret = (value: unknown, secretName: string): boolean => {
     if (Array.isArray(value)) {

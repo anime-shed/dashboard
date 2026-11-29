@@ -19,12 +19,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getK8sResourceList, type SelectedResourceType } from '@devtron-labs/devtron-fe-common-lib'
 
 import { getManifestResource, updateManifestResourceHelmApps } from './nodeDetail.api'
-import {
-    getDeploymentsUsingSecret,
-    getRolloutRestartPatch,
-    podSpecUsesSecret,
-    restartResourceBrowserWorkload,
-} from './rolloutRestart'
+import { getDeploymentsUsingSecret, podSpecUsesSecret, restartResourceBrowserWorkload } from './rolloutRestart'
 
 vi.mock('@devtron-labs/devtron-fe-common-lib', () => ({
     getK8sResourceList: vi.fn(),
@@ -47,32 +42,101 @@ const createDeploymentResource = (): SelectedResourceType =>
         containers: [],
     }) as SelectedResourceType
 
-describe('getRolloutRestartPatch', () => {
-    it('includes the resource name and namespace required by the update API', () => {
-        const patch = JSON.parse(getRolloutRestartPatch({ name: 'fa-azure-cost', namespace: 'az-cost' }))
-
-        expect(patch.metadata.name).toBe('fa-azure-cost')
-        expect(patch.metadata.namespace).toBe('az-cost')
+describe('restartResourceBrowserWorkload', () => {
+    const createLiveDeploymentManifest = () => ({
+        apiVersion: 'apps/v1',
+        kind: 'Deployment',
+        metadata: {
+            name: 'fa-azure-cost',
+            namespace: 'az-cost',
+            resourceVersion: '12345',
+            annotations: {
+                'existing.annotation': 'preserved',
+            },
+        },
+        spec: {
+            selector: {
+                matchLabels: {
+                    app: 'fa-azure-cost',
+                },
+            },
+            template: {
+                metadata: {
+                    labels: {
+                        app: 'fa-azure-cost',
+                    },
+                    annotations: {
+                        'existing.template.annotation': 'preserved',
+                    },
+                },
+                spec: {
+                    containers: [
+                        {
+                            name: 'fa-azure-cost',
+                            image: 'example.com/fa-azure-cost:latest',
+                        },
+                    ],
+                },
+            },
+        },
+        status: {
+            replicas: 1,
+        },
     })
 
-    it('uses the same timestamp for workload and pod-template restart annotations', () => {
-        const patch = JSON.parse(getRolloutRestartPatch({ name: 'fa-azure-cost', namespace: 'az-cost' }))
-        const workloadTimestamp = patch.metadata.annotations['devtron.ai/restartedAt']
-        const templateTimestamp = patch.spec.template.metadata.annotations['devtron.ai/activity']
+    const mockLiveManifest = (manifest: unknown) => {
+        vi.mocked(getManifestResource).mockResolvedValue({
+            result: {
+                manifestResponse: {
+                    manifest,
+                },
+            },
+        } as never)
+    }
 
-        expect(workloadTimestamp).toBe(templateTimestamp)
-        expect(Number.isNaN(Date.parse(workloadTimestamp))).toBe(false)
-    })
-
-    it('passes a patch containing metadata.name to the resource update API', async () => {
+    it('submits the complete live deployment with restart annotations merged into it', async () => {
+        mockLiveManifest(createLiveDeploymentManifest())
         vi.mocked(updateManifestResourceHelmApps).mockResolvedValue({} as never)
 
         await restartResourceBrowserWorkload(createDeploymentResource())
 
+        expect(getManifestResource).toHaveBeenCalledOnce()
         expect(updateManifestResourceHelmApps).toHaveBeenCalledOnce()
-        const patch = JSON.parse(vi.mocked(updateManifestResourceHelmApps).mock.calls[0][3])
-        expect(patch.metadata.name).toBe('fa-azure-cost')
-        expect(patch.metadata.namespace).toBe('az-cost')
+        const updatedManifest = JSON.parse(vi.mocked(updateManifestResourceHelmApps).mock.calls[0][3])
+
+        expect(updatedManifest.metadata.name).toBe('fa-azure-cost')
+        expect(updatedManifest.metadata.namespace).toBe('az-cost')
+        expect(updatedManifest.metadata.resourceVersion).toBe('12345')
+        expect(updatedManifest.metadata.annotations['existing.annotation']).toBe('preserved')
+        expect(updatedManifest.spec.selector).toEqual({
+            matchLabels: {
+                app: 'fa-azure-cost',
+            },
+        })
+        expect(updatedManifest.spec.template.spec.containers).toEqual([
+            {
+                name: 'fa-azure-cost',
+                image: 'example.com/fa-azure-cost:latest',
+            },
+        ])
+        expect(updatedManifest.spec.template.metadata.annotations['existing.template.annotation']).toBe('preserved')
+        expect(updatedManifest.status).toEqual({
+            replicas: 1,
+        })
+
+        const workloadTimestamp = updatedManifest.metadata.annotations['devtron.ai/restartedAt']
+        const templateTimestamp = updatedManifest.spec.template.metadata.annotations['devtron.ai/activity']
+        expect(workloadTimestamp).toBe(templateTimestamp)
+        expect(Number.isNaN(Date.parse(workloadTimestamp))).toBe(false)
+    })
+
+    it('does not submit an update when the live manifest is unavailable', async () => {
+        mockLiveManifest(undefined)
+
+        await expect(restartResourceBrowserWorkload(createDeploymentResource())).rejects.toThrow(
+            'Unable to fetch the live deployment manifest',
+        )
+        expect(updateManifestResourceHelmApps).not.toHaveBeenCalled()
     })
 })
 
