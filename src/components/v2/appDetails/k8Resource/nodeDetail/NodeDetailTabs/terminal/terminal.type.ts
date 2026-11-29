@@ -15,8 +15,7 @@
  */
 
 import type { JSX, RefObject } from 'react'
-import { ActionMeta, GroupBase, OptionsOrGroups, StylesConfig } from 'react-select'
-import { SelectComponents } from 'react-select/dist/declarations/src/components'
+import type { ActionMeta, GroupBase, OptionsOrGroups, SelectComponentsConfig, StylesConfig } from 'react-select'
 import { Terminal } from '@xterm/xterm'
 
 import { AppDetails } from '@devtron-labs/devtron-fe-common-lib'
@@ -117,7 +116,7 @@ export interface SelectWrapperType {
     value?: any
     onChange: (newValue: any, actionMeta: ActionMeta<any>) => void
     styles?: StylesConfig<any, false, GroupBase<any>>
-    components?: Partial<SelectComponents<any, false, GroupBase<any>>>
+    components?: SelectComponentsConfig<any, false, GroupBase<any>>
     classNamePrefix?: string
 }
 
@@ -131,7 +130,7 @@ export interface ReactSelectType {
     value?: any
     onChange: (newValue: any, actionMeta: ActionMeta<any>) => void
     styles?: StylesConfig<any, false, GroupBase<any>>
-    components?: Partial<SelectComponents<any, false, GroupBase<any>>>
+    components?: SelectComponentsConfig<any, false, GroupBase<any>>
     classNamePrefix?: string
 }
 
