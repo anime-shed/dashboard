@@ -260,12 +260,16 @@ const NavItem = ({ serverMode }) => {
             dataTestId: 'global-configurations-projects',
             href: BASE_ROUTES.GLOBAL_CONFIG.PROJECTS,
         },
-        {
-            id: 'global-configurations-plugins',
-            title: 'Plugins',
-            dataTestId: 'global-configurations-plugins',
-            href: BASE_ROUTES.GLOBAL_CONFIG.PLUGINS,
-        },
+        ...(serverMode === SERVER_MODE.FULL
+            ? [
+                  {
+                      id: 'global-configurations-plugins',
+                      title: 'Plugins',
+                      dataTestId: 'global-configurations-plugins',
+                      href: BASE_ROUTES.GLOBAL_CONFIG.PLUGINS,
+                  },
+              ]
+            : []),
         ...(window._env_.FEATURE_NODE_AUTOSCALER_ENABLE && !!NodeAutoscalerProfiles
             ? [
                   {
@@ -407,11 +411,13 @@ const Body = ({ getHostURLConfig, serverMode, handleChecklistUpdate, isSuperAdmi
                       />,
                   ]
                 : []}
-            <Route
-                key={BASE_ROUTES.GLOBAL_CONFIG.PLUGINS}
-                path={`${BASE_ROUTES.GLOBAL_CONFIG.PLUGINS}/*`}
-                element={<PluginsRouter />}
-            />
+            {serverMode === SERVER_MODE.FULL && (
+                <Route
+                    key={BASE_ROUTES.GLOBAL_CONFIG.PLUGINS}
+                    path={`${BASE_ROUTES.GLOBAL_CONFIG.PLUGINS}/*`}
+                    element={<PluginsRouter />}
+                />
+            )}
             <Route path="*" element={<Navigate to={defaultRoute()} />} />
         </Routes>
     )
