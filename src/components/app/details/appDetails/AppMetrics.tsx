@@ -137,10 +137,11 @@ export const AppMetrics: React.FC<{
             const hostUrlRes = await getHostURLConfiguration()
             setHostURLConfig(hostUrlRes.result)
 
-            const { dataSourceName, dataSourceId } = await getDataSourceDetailsFromEnvironment(environmentName)
+            const { dataSourceName, dataSourceId, dataSourceUid } =
+                await getDataSourceDetailsFromEnvironment(environmentName)
 
             if (dataSourceId) {
-                const datasourceHealthyRes = await isDatasourceHealthy(dataSourceId)
+                const datasourceHealthyRes = await isDatasourceHealthy(dataSourceId, dataSourceUid)
 
                 setDatasource({
                     isLoading: false,

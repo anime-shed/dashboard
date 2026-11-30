@@ -62,6 +62,7 @@ export type AppDetailsPathParams = {
 
 export interface DataSourceDetailsDTO {
     id: number
+    uid?: string
     name: string
 }
 
@@ -72,6 +73,7 @@ export interface DataSourceDetailsQueryParams {
 export interface DataSourceDetailsType {
     dataSourceName: string
     dataSourceId: number
+    dataSourceUid?: string
 }
 
 export interface ClusterConnectionResponse extends ResponseType {

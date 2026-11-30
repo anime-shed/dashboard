@@ -36,26 +36,28 @@ import {
 export const getDataSourceDetailsFromEnvironment = async (envName: string): Promise<DataSourceDetailsType> => {
     try {
         const {
-            result: { name, id },
+            result: { name, id, uid },
         } = await get<DataSourceDetailsDTO>(
             getUrlWithSearchParams(Routes.ENV_DATA_SOURCE_NAME, {
                 environmentName: envName,
             } satisfies DataSourceDetailsQueryParams),
         )
 
-        return { dataSourceName: name, dataSourceId: id }
+        return { dataSourceName: name, dataSourceId: id, dataSourceUid: uid }
     } catch {
         return {
             dataSourceName: '',
             dataSourceId: null,
+            dataSourceUid: '',
         }
     }
 }
 
-export function isDatasourceHealthy(datasourceId: number | string) {
+export function isDatasourceHealthy(datasourceId: number | string, datasourceUid?: string) {
     const timestamp = new Date()
     const root = window.__ORCHESTRATOR_ROOT__.replace('/orchestrator', '')
-    const URL = `${root}/grafana/api/datasources/proxy/${datasourceId}/api/v1/query?query=1&time=${timestamp.getTime()}`
+    const datasourceIdentifier = datasourceUid ? `uid/${datasourceUid}` : `${datasourceId}`
+    const URL = `${root}/grafana/api/datasources/proxy/${datasourceIdentifier}/api/v1/query?query=1&time=${timestamp.getTime()}`
     return fetchWithFullRoute(URL, 'GET')
 }
 
