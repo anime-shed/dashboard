@@ -16,7 +16,6 @@
 
 import {
     get,
-    getUrlWithSearchParams,
     Icon,
     InstallationType,
     post,
@@ -37,7 +36,6 @@ import {
     ReleaseNotesResponse,
     ServerInfoResponse,
 } from './DevtronStackManager.type'
-import { INSTALLATION_TYPE_TO_REPO_MAP } from './DevtronStackManager.utils'
 import { removeGrafanaCicdDependency } from './moduleDependency'
 
 let moduleStatusMap: Record<string, ModuleInfo> = {}
@@ -196,12 +194,41 @@ export const getReleasesNotes = async (
     installationType: InstallationType,
     serverVersion: string,
 ): Promise<ReleaseNotesResponse> => {
-    const url = getUrlWithSearchParams(`${window._env_.CENTRAL_API_ENDPOINT}/${Routes.RELEASE_NOTES_API}`, {
-        repo: INSTALLATION_TYPE_TO_REPO_MAP[installationType],
-        serverVersion,
-    })
-    const response = await fetch(url)
-    return response.json()
+    void installationType
+    void serverVersion
+    const response = await fetch('https://api.github.com/repos/anime-shed/devtron/tags?per_page=100')
+    if (!response.ok) {
+        throw new Error(`Failed to fetch fork release tags: ${response.status}`)
+    }
+    const tags = (await response.json()) as { name: string }[]
+    const releaseTags = tags
+        .map((tag) => tag.name)
+        .filter((tagName) => /^v\d+\.\d+\.\d+$/.test(tagName))
+        .sort((left, right) => {
+            const leftParts = left.slice(1).split('.').map(Number)
+            const rightParts = right.slice(1).split('.').map(Number)
+            for (let index = 0; index < 3; index += 1) {
+                if (leftParts[index] !== rightParts[index]) {
+                    return rightParts[index] - leftParts[index]
+                }
+            }
+            return 0
+        })
+
+    return {
+        code: 200,
+        status: 'OK',
+        result: releaseTags.map((tagName) => ({
+            tagName,
+            releaseName: tagName,
+            createdAt: '',
+            publishedAt: '',
+            body: `FieldAssist fork release ${tagName}`,
+            prerequisite: false,
+            prerequisiteMessage: '',
+            tagLink: `https://github.com/anime-shed/devtron/releases/tag/${tagName}`,
+        })),
+    }
 }
 
 export const getLogPodName = (): Promise<LogPodNameResponse> => get(Routes.LOG_PODNAME_API)
