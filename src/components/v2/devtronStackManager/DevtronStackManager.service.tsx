@@ -58,13 +58,18 @@ export const getAllModulesInfo = async (): Promise<Record<string, ModuleInfo>> =
     const { result } = await get(Routes.MODULE_INFO_API) // to fetch all modules
     if (result) {
         const _moduleStatusMap = {}
+        const _installedModuleStatusMap = {}
         for (const _moduleDetails of result) {
             _moduleStatusMap[_moduleDetails.name] = _moduleDetails
+            if (_moduleDetails.status === ModuleStatus.INSTALLED) {
+                _installedModuleStatusMap[_moduleDetails.name] = _moduleDetails
+            }
         }
         if (typeof Storage !== 'undefined') {
-            localStorage.moduleStatusMap = JSON.stringify(_moduleStatusMap)
+            localStorage.moduleStatusMap = JSON.stringify(_installedModuleStatusMap)
         }
-        moduleStatusMap = _moduleStatusMap
+        moduleStatusMap = _installedModuleStatusMap
+        return Promise.resolve(_moduleStatusMap)
     }
     return Promise.resolve(moduleStatusMap)
 }
@@ -103,7 +108,7 @@ const getSecurityModulesInfoInstalledStatus = async (): Promise<ModuleInfoRespon
 export const getModuleInfo = async (moduleName: string, forceReload?: boolean): Promise<ModuleInfoResponse> => {
     try {
         const _savedModuleStatusMap = getSavedModuleStatus()
-        if (!forceReload && _savedModuleStatusMap && _savedModuleStatusMap[moduleName]) {
+        if (!forceReload && _savedModuleStatusMap?.[moduleName]?.status === ModuleStatus.INSTALLED) {
             return Promise.resolve({ status: '', code: 200, result: _savedModuleStatusMap[moduleName] })
         }
         if (moduleName === ModuleNameMap.SECURITY) {
