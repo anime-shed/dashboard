@@ -311,7 +311,9 @@ export const StackPageHeader = ({
 
     const handleRedirectToModule = (detailsMode) => {
         const url =
-            detailsMode === 'discover' ? ROUTER_URLS.STACK_MANAGER.DISCOVER_MODULES : ROUTER_URLS.STACK_MANAGER.INSTALLED_MODULES
+            detailsMode === 'discover'
+                ? ROUTER_URLS.STACK_MANAGER.DISCOVER_MODULES
+                : ROUTER_URLS.STACK_MANAGER.INSTALLED_MODULES
         navigate(url)
     }
 
@@ -598,10 +600,13 @@ const InstallationStatus = ({
                     >
                         {isUpgradeView && !canViewLogs && (
                             <NavLink
-                                to={`${generatePath(ROUTER_URLS.INFRASTRUCTURE_MANAGEMENT_APP_DETAIL.EXTERNAL_HELM_APP, {
-                                    appId: `1|devtroncd|${appName}`,
-                                    appName,
-                                })}/${URLS.APP_DETAILS}`}
+                                to={`${generatePath(
+                                    ROUTER_URLS.INFRASTRUCTURE_MANAGEMENT_APP_DETAIL.EXTERNAL_HELM_APP,
+                                    {
+                                        appId: `1|devtroncd|${appName}`,
+                                        appName,
+                                    },
+                                )}/${URLS.APP_DETAILS}`}
                                 target="_blank"
                             >
                                 View details
@@ -609,10 +614,13 @@ const InstallationStatus = ({
                         )}
                         {((isUpgradeView && canViewLogs) || (!isUpgradeView && isCICDModule)) && logPodName && (
                             <NavLink
-                                to={`${generatePath(ROUTER_URLS.INFRASTRUCTURE_MANAGEMENT_APP_DETAIL.EXTERNAL_HELM_APP, {
-                                    appId: `1|devtroncd|${appName}`,
-                                    appName
-                                })}/${URLS.APP_DETAILS}/${URLS.APP_DETAILS_K8}/pod/${logPodName}/logs`}
+                                to={`${generatePath(
+                                    ROUTER_URLS.INFRASTRUCTURE_MANAGEMENT_APP_DETAIL.EXTERNAL_HELM_APP,
+                                    {
+                                        appId: `1|devtroncd|${appName}`,
+                                        appName,
+                                    },
+                                )}/${URLS.APP_DETAILS}/${URLS.APP_DETAILS_K8}/pod/${logPodName}/logs`}
                                 target="_blank"
                             >
                                 View logs
@@ -700,6 +708,9 @@ export const InstallationWrapper = ({
 }: InstallationWrapperType): JSX.Element => {
     const location = useLocation()
     const navigate = useNavigate()
+    const selfUpdateConfig = (window._env_ as unknown as Record<string, string | boolean | undefined>)
+        .DEVTRON_SELF_UPDATE_ENABLED
+    const isSelfUpdateEnabled = selfUpdateConfig === true || selfUpdateConfig === 'true'
     const latestVersionAvailable = isLatestVersionAvailable(serverInfo?.currentVersion, upgradeVersion)
     const otherInstallationInProgress = modulesList?.some(
         (module) => module.installationStatus === ModuleStatus.INSTALLING && module.name !== moduleName,
@@ -874,6 +885,7 @@ export const InstallationWrapper = ({
     return (
         <>
             <div className="module-details__install-wrapper">
+                {!isSelfUpdateEnabled && <ExternallyManagedNote isUpgradeView={isUpgradeView} />}
                 {serverInfo?.installationType && serverInfo.installationType === InstallationType.OSS_KUBECTL ? (
                     <NotSupportedNote isUpgradeView={isUpgradeView} />
                 ) : (
@@ -884,7 +896,7 @@ export const InstallationWrapper = ({
                             (installationStatus !== ModuleStatus.HEALTHY ||
                                 (installationStatus === ModuleStatus.HEALTHY && latestVersionAvailable)) && (
                                 <>
-                                    {text && (
+                                    {text && isSelfUpdateEnabled && (
                                         <Button
                                             dataTestId="install-module-button"
                                             onClick={handleActionButtonClick}
@@ -899,7 +911,7 @@ export const InstallationWrapper = ({
                                             fullWidth
                                         />
                                     )}
-                                    {isUpgradeView && preRequisiteList.length > 0 && (
+                                    {isUpgradeView && isSelfUpdateEnabled && preRequisiteList.length > 0 && (
                                         <div className="flexbox pt-10 pr-16 pb-10 pl-16 bcy-1 ey-2 bw-1 br-4 mt-12 mb-16">
                                             <Note className="module-details__install-icon icon-dim-16 mt-4 mr-8" />
                                             <div>
@@ -946,7 +958,9 @@ export const InstallationWrapper = ({
                         {moduleDetails && moduleDetails.isModuleConfigurable && !moduleDetails.isModuleConfigured && (
                             <ModuleNotConfigured moduleName={moduleName} />
                         )}
-                        {!isUpgradeView && installationStatus === ModuleStatus.INSTALLED && <ModuleUpdateNote />}
+                        {!isUpgradeView && isSelfUpdateEnabled && installationStatus === ModuleStatus.INSTALLED && (
+                            <ModuleUpdateNote />
+                        )}
                     </>
                 )}
                 {serverInfo?.installationType &&
@@ -993,7 +1007,9 @@ export const ModuleDetailsView = ({
         if (!moduleDetails && !new URLSearchParams(location.search).get('id')) {
             setDetailsMode('')
             navigate(
-                fromDiscoverModules ? ROUTER_URLS.STACK_MANAGER.DISCOVER_MODULES : ROUTER_URLS.STACK_MANAGER.INSTALLED_MODULES,
+                fromDiscoverModules
+                    ? ROUTER_URLS.STACK_MANAGER.DISCOVER_MODULES
+                    : ROUTER_URLS.STACK_MANAGER.INSTALLED_MODULES,
             )
         }
     }, [])
@@ -1115,6 +1131,27 @@ const UpgradeNote = (): JSX.Element => (
                 >
                     Check for Devtron updates
                 </NavLink>
+            </div>
+        </div>
+    </div>
+)
+
+const ExternallyManagedNote = ({ isUpgradeView }: { isUpgradeView: boolean }): JSX.Element => (
+    <div className="not-supported__note-wrapper mb-16">
+        <div className="not-supported__note flex top left br-4 cn-9 bcy-1">
+            <div className="icon-dim-20 mr-12">
+                <Warning className="not-supported__note-icon icon-dim-20" />
+            </div>
+            <div>
+                <h2 className="m-0 p-0 fs-13 fw-6 lh-20">
+                    {isUpgradeView
+                        ? 'Devtron upgrades are managed externally'
+                        : 'Devtron integrations are managed externally'}
+                </h2>
+                <p className="fs-13 fw-4 mb-0 mt-4 lh-20">
+                    UI-driven installation and updates are disabled in this fork. Manage Devtron and enabled modules
+                    through the controlled OCI Helm release.
+                </p>
             </div>
         </div>
     </div>
