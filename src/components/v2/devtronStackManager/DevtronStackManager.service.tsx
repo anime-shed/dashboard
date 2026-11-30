@@ -38,6 +38,7 @@ import {
     ServerInfoResponse,
 } from './DevtronStackManager.type'
 import { INSTALLATION_TYPE_TO_REPO_MAP } from './DevtronStackManager.utils'
+import { removeGrafanaCicdDependency } from './moduleDependency'
 
 let moduleStatusMap: Record<string, ModuleInfo> = {}
 let serverInfo: ServerInfoResponse
@@ -182,9 +183,9 @@ export const executeServerAction = (serverActionRequest: ModuleActionRequest): P
     post(Routes.SERVER_INFO_API, serverActionRequest)
 
 export const getAllModules = (): Promise<AllModuleInfoResponse> =>
-    fetch(`${window._env_.CENTRAL_API_ENDPOINT}/${Routes.API_VERSION_V2}/${Routes.MODULES_API}`).then((res) =>
-        res.json(),
-    )
+    fetch(`${window._env_.CENTRAL_API_ENDPOINT}/${Routes.API_VERSION_V2}/${Routes.MODULES_API}`)
+        .then((res) => res.json())
+        .then(removeGrafanaCicdDependency)
 
 export const getReleasesNotes = async (
     installationType: InstallationType,
